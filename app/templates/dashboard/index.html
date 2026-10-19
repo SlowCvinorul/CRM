@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Статистика — {{ config.APPLICATION_NAME }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Статистика</h1>
+<div class="row row-cols-1 row-cols-md-4 g-3 mb-4">
+  <div class="col"><div class="card h-100 border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Всего сотрудников</div><div class="h2 mb-0">{{ total_employees }}</div></div></div></div>
+  <div class="col"><div class="card h-100 border-0 shadow-sm"><div class="card-body"><div class="text-muted small">В отпуске</div><div class="h2 mb-0">{{ active_vacations }}</div></div></div></div>
+  <div class="col"><div class="card h-100 border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Новых за месяц</div><div class="h2 mb-0">{{ new_this_month }}</div></div></div></div>
+  <div class="col"><div class="card h-100 border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Текучесть</div><div class="h2 mb-0">{{ turnover_rate }}%</div></div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-12 col-lg-8"><section class="card h-100 border-0 shadow-sm"><div class="card-body"><h2 class="h5 mb-3">Численность по отделам</h2><div class="dashboard-chart"><canvas id="departmentChart" aria-label="Численность сотрудников по отделам" role="img"></canvas></div></div></section></div>
+  <div class="col-12 col-lg-4"><section class="card h-100 border-0 shadow-sm"><div class="card-body"><h2 class="h5 mb-3">Возрастная структура</h2><div class="dashboard-chart"><canvas id="ageChart" aria-label="Возрастная структура сотрудников" role="img"></canvas></div></div></section></div>
+  <div class="col-12"><section class="card border-0 shadow-sm"><div class="card-body"><h2 class="h5 mb-3">Динамика приёма и увольнений</h2><div class="dashboard-chart dashboard-chart-wide"><canvas id="hiringChart" aria-label="Динамика приёма и увольнений по месяцам" role="img"></canvas></div></div></section></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const departmentData = {{ chart_data.employees_by_department | tojson }};
+  const ageData = {{ chart_data.age_structure | tojson }};
+  const hiringData = {{ chart_data.hiring_dynamics | tojson }};
+  const tooltipOptions = {
+    callbacks: { label: (context) => `${context.dataset.label ? context.dataset.label + ': ' : ''}${context.parsed.y ?? context.parsed}` }
+  };
+
+  new Chart(document.getElementById('departmentChart'), {
+    type: 'bar',
+    data: { labels: departmentData.labels, datasets: [{ label: 'Сотрудники', data: departmentData.values, backgroundColor: '#2f78b7', borderColor: '#245f92', borderWidth: 1, borderRadius: 3 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { tooltip: tooltipOptions, legend: { display: false } }, scales: { x: { title: { display: true, text: 'Отдел' } }, y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Количество сотрудников' } } } }
+  });
+  new Chart(document.getElementById('ageChart'), {
+    type: 'doughnut',
+    data: { labels: ageData.labels, datasets: [{ data: ageData.values, backgroundColor: ['#2f78b7', '#31a27c', '#e5a93b', '#db705d', '#7c6db0'], borderColor: '#fff', borderWidth: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { tooltip: tooltipOptions, legend: { position: 'bottom' } } }
+  });
+  new Chart(document.getElementById('hiringChart'), {
+    type: 'line',
+    data: { labels: hiringData.labels, datasets: [
+      { label: 'Принято', data: hiringData.hired, borderColor: '#2f78b7', backgroundColor: 'rgba(47, 120, 183, .12)', pointBackgroundColor: '#2f78b7', tension: 0.3, fill: true },
+      { label: 'Уволено', data: hiringData.fired, borderColor: '#d75c58', backgroundColor: 'rgba(215, 92, 88, .08)', pointBackgroundColor: '#d75c58', tension: 0.3, fill: false }
+    ] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { tooltip: tooltipOptions }, scales: { x: { title: { display: true, text: 'Месяц' } }, y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Количество сотрудников' } } } }
+  });
+</script>
+{% endblock %}

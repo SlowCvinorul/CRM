@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Изменить должность' if position else 'Новая должность' }} — {{ config.APPLICATION_NAME }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{{ 'Изменить должность' if position else 'Новая должность' }}</h1>
+<form method="post" class="card card-body bg-white form-card">
+  {{ form.hidden_tag() }}
+  <div class="mb-3">{{ form.title.label(class="form-label") }}{{ form.title(class="form-control") }}{% for error in form.title.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+  <div class="row"><div class="col-md-6 mb-3">{{ form.salary_min.label(class="form-label") }}{{ form.salary_min(class="form-control") }}{% for error in form.salary_min.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div><div class="col-md-6 mb-3">{{ form.salary_max.label(class="form-label") }}{{ form.salary_max(class="form-control") }}{% for error in form.salary_max.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div></div>
+  <div>{{ form.submit(class="btn btn-primary") }} <a class="btn btn-outline-secondary" href="{{ url_for('positions.list_positions') }}">Отмена</a></div>
+</form>
+{% endblock %}

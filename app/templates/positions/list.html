@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Должности — {{ config.APPLICATION_NAME }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3"><h1 class="h3">Должности</h1><a class="btn btn-primary" href="{{ url_for('positions.new_position') }}">+ Добавить должность</a></div>
+<div class="table-responsive"><table class="table table-hover table-sm align-middle bg-white"><thead><tr><th>ID</th><th>Название</th><th>Зарплата от</th><th>Зарплата до</th><th>Сотрудников</th><th>Действия</th></tr></thead><tbody>
+{% for position in positions %}<tr><td>{{ position.id }}</td><td>{{ position.title }}</td><td>{{ position.salary_min or '—' }}</td><td>{{ position.salary_max or '—' }}</td><td>{{ counts.get(position.id, 0) }}</td><td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('positions.edit_position', position_id=position.id) }}">Изменить</a> <form class="d-inline" method="post" action="{{ url_for('positions.delete_position', position_id=position.id) }}">{{ delete_form.hidden_tag() }}<button class="btn btn-sm btn-outline-danger" type="submit" onclick="return confirm('Удалить должность?')">Удалить</button></form></td></tr>{% else %}<tr><td colspan="6" class="text-center text-muted">Должностей пока нет.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Изменить отпуск' if vacation else 'Новый отпуск' }} — {{ config.APPLICATION_NAME }}{% endblock %}
+{% block content %}
+<div class="card border-0 shadow-sm form-card mx-auto"><div class="card-body p-4"><h1 class="h3 mb-4">{{ 'Изменить отпуск' if vacation else 'Новый отпуск' }}</h1><form method="post">{{ form.hidden_tag() }}
+<div class="mb-3">{{ form.employee_id.label(class="form-label") }}{{ form.employee_id(class="form-select") }}{% for error in form.employee_id.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}</div>
+<div class="mb-3">{{ form.vacation_type.label(class="form-label") }}{{ form.vacation_type(class="form-select") }}{% for error in form.vacation_type.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}</div>
+<div class="mb-3">{{ form.date_from.label(class="form-label") }}{{ form.date_from(class="form-control") }}{% for error in form.date_from.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}</div>
+<div class="mb-3">{{ form.date_to.label(class="form-label") }}{{ form.date_to(class="form-control") }}{% for error in form.date_to.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}</div>
+<div class="mb-3">{{ form.status.label(class="form-label") }}{{ form.status(class="form-select") }}{% for error in form.status.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}</div>
+<div class="mb-3">{{ form.comment.label(class="form-label") }}{{ form.comment(class="form-control", rows=3) }}{% for error in form.comment.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}</div>
+<div class="d-flex gap-2">{{ form.submit(class="btn btn-primary") }}<a class="btn btn-outline-secondary" href="{{ url_for('vacations.list_vacations') }}">Отмена</a></div></form></div></div>
+{% endblock %}

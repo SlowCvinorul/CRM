@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ application_name }}{% endblock %}
+{% block content %}
+<div class="text-center mb-4"><h1 class="display-6 fw-semibold">{{ application_name }}</h1><p class="lead mb-2">Информационная система управления персоналом</p><p class="text-muted">Версия {{ application_version }} · {{ application_company }} · {{ application_year }}</p><p>Вы вошли как <strong>{{ current_user.full_name }}</strong> ({{ current_user.role }})</p></div>
+<div class="row row-cols-1 row-cols-md-3 g-4">
+{% set sections = [("Сотрудники", "Управление данными сотрудников", "bi-person-badge", "employees.list_employees"), ("Отделы", "Структура подразделений", "bi-diagram-3", "departments.list_departments"), ("Должности", "Справочник должностей", "bi-briefcase", "positions.list_positions"), ("Отпуска", "Планирование отпусков", "bi-calendar-check", "vacations.list_vacations"), ("Отчёты", "Формирование HR-отчётности", "bi-file-earmark-bar-graph", "reports.index"), ("Статистика", "Ключевые показатели", "bi-bar-chart", "dashboard.index"), ("AI-ассистент", "Помощь сотрудникам", "bi-stars", None)] %}
+{% for title, description, icon, endpoint in sections %}<div class="col">{% if endpoint %}<a class="text-decoration-none text-reset" href="{{ url_for(endpoint) }}"><div class="card h-100 border-0 shadow-sm section-card"><div class="card-body"><i class="bi {{ icon }} fs-2 text-primary"></i><h2 class="h5 mt-3">{{ title }}</h2><p class="text-muted mb-0">{{ description }}</p></div></div></a>{% else %}<div class="card h-100 border-0 shadow-sm section-card card-disabled" aria-disabled="true"><div class="card-body"><i class="bi {{ icon }} fs-2 text-primary"></i><h2 class="h5 mt-3">{{ title }}</h2><p class="text-muted">{{ description }}</p><span class="badge text-bg-secondary">скоро</span></div></div>{% endif %}</div>{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Импорт сотрудников — {{ config.APPLICATION_NAME }}{% endblock %}
+{% block content %}
+<div class="card border-0 shadow-sm form-card mx-auto"><div class="card-body p-4">
+  <h1 class="h3 mb-3">Импорт сотрудников из Excel</h1>
+  <p class="text-muted">Скачайте шаблон, заполните его и загрузите обратно.</p>
+  <a class="btn btn-outline-primary mb-4" href="{{ url_for('employees.import_template') }}"><i class="bi bi-download me-1"></i>Скачать шаблон</a>
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3"><label class="form-label" for="file">Excel-файл (.xlsx)</label><input class="form-control" id="file" name="file" type="file" accept=".xlsx" required></div>
+    <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">Загрузить</button><a class="btn btn-outline-secondary" href="{{ url_for('employees.list_employees') }}">Отмена</a></div>
+  </form>
+  <div class="alert alert-info mt-4 mb-0"><h2 class="h6">Инструкция</h2><p class="mb-1">Файл должен быть в формате .xlsx с колонками из шаблона.</p><p class="mb-0">Обязательные поля: <strong>ФИО, Отдел, Должность</strong>. Даты указывайте в формате ДД.ММ.ГГГГ. Если дата приёма не указана, будет установлена текущая дата. Новые отделы и должности будут созданы автоматически.</p></div>
+</div></div>
+{% endblock %}

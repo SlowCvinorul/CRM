@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Редактировать сотрудника' if employee else 'Новый сотрудник' }} — {{ config.APPLICATION_NAME }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{{ 'Редактировать сотрудника' if employee else 'Новый сотрудник' }}</h1>
+<form method="post" class="card card-body bg-white form-card">
+  {{ form.hidden_tag() }}
+  <div class="row g-3">
+    <div class="col-md-6">{{ form.full_name.label(class="form-label") }}{{ form.full_name(class="form-control") }}{% for error in form.full_name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-md-6">{{ form.birth_date.label(class="form-label") }}{{ form.birth_date(class="form-control", type="date") }}{% for error in form.birth_date.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-md-6">{{ form.phone.label(class="form-label") }}{{ form.phone(class="form-control") }}{% for error in form.phone.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-md-6">{{ form.email.label(class="form-label") }}{{ form.email(class="form-control", type="email") }}{% for error in form.email.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-md-6">{{ form.department_id.label(class="form-label") }}{{ form.department_id(class="form-select") }}{% for error in form.department_id.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-md-6">{{ form.position_id.label(class="form-label") }}{{ form.position_id(class="form-select") }}{% for error in form.position_id.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-md-4">{{ form.hire_date.label(class="form-label") }}{{ form.hire_date(class="form-control", type="date") }}{% for error in form.hire_date.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-md-4">{{ form.salary.label(class="form-label") }}{{ form.salary(class="form-control") }}{% for error in form.salary.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-md-4">{{ form.status.label(class="form-label") }}{{ form.status(class="form-select") }}{% for error in form.status.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+  </div>
+  <div class="mt-4">{{ form.submit(class="btn btn-primary") }} <a class="btn btn-outline-secondary" href="{{ url_for('employees.detail_employee', employee_id=employee.id) if employee else url_for('employees.list_employees') }}">Отмена</a></div>
+</form>
+{% endblock %}
