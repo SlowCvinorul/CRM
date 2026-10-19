@@ -1,18 +1,19 @@
-# HRIS «Персонал»
+# CRM — HRIS «Персонал»
 
-Базовая информационная система управления персоналом на Flask. В этой итерации реализованы аутентификация и титульная страница; разделы показаны как заглушки для последующей разработки.
+Информационная система управления персоналом на Flask. Поддерживает сотрудников, отделы, должности, отпуска, табель рабочего времени, импорт сотрудников из Excel, отчёты и сводную статистику.
 
 ## Запуск
 
-```bash
+```powershell
 python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
+venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-flask db init
-flask db migrate -m "initial"
-flask db upgrade
-flask create-admin
+flask --app run.py db upgrade
+flask --app run.py create-admin
+flask --app run.py seed-demo
 python run.py
 ```
 
-Откройте http://localhost:5000 и войдите: `admin` / `admin`.
+Откройте http://localhost:5000. Команда `create-admin` создаёт пользователя `admin` с паролем `admin`.
+
+Локальный `.env` и SQLite-база в `data/` не включаются в Git.
