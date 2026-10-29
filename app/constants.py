@@ -12,3 +12,20 @@ VACATION_STATUSES = [
     ("rejected", "Отклонён"),
     ("cancelled", "Отменён"),
 ]
+
+ENTITY_TYPES_RU = {
+    "Employee": "Сотрудник",
+    "Vacation": "Отпуск",
+    "Department": "Отдел",
+    "Position": "Должность",
+    "User": "Пользователь",
+}
+
+ACTION_RU = {
+    "create": "Создание",
+    "update": "Изменение",
+    "delete": "Удаление",
+    "fired": "Увольнение",
+    "approve": "Одобрение",
+    "reject": "Отклонение",
+}

@@ -36,6 +36,7 @@ class Employee(db.Model):
     timesheets = db.relationship(
         "Timesheet", back_populates="employee", cascade="all, delete-orphan"
     )
+    user = db.relationship("User", back_populates="employee", uselist=False)
 
     @property
     def age(self) -> int | None:

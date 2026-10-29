@@ -1,7 +1,8 @@
-from app.forms.auth import LoginForm
+from app.forms.auth import ChangePasswordForm, LoginForm
 from app.forms.department import DepartmentForm
 from app.forms.position import PositionForm
 from app.forms.employee import EmployeeForm
 from app.forms.common import DeleteForm
+from app.forms.profile import ProfileForm
 
-__all__ = ["LoginForm", "DepartmentForm", "PositionForm", "EmployeeForm", "DeleteForm"]
+__all__ = ["LoginForm", "ChangePasswordForm", "DepartmentForm", "PositionForm", "EmployeeForm", "DeleteForm", "ProfileForm"]

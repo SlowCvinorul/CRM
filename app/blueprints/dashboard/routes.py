@@ -1,12 +1,12 @@
 from datetime import date, timedelta
 
 from flask import render_template
-from flask_login import login_required
 from sqlalchemy import func
 
 from app.blueprints.dashboard import dashboard_bp
 from app.extensions import db
 from app.models import Department, Employee
+from app.utils import role_required
 
 MONTHS_RU = (
     "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
@@ -21,7 +21,7 @@ def _shift_month(year: int, month: int, offset: int) -> tuple[int, int]:
 
 
 @dashboard_bp.get("/")
-@login_required
+@role_required("admin", "hr", "manager")
 def index():
     today = date.today()
     month_start = today.replace(day=1)

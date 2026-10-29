@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}История изменений — {{ config.APPLICATION_NAME }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3"><h1 class="h3 mb-0"><i class="bi bi-clock-history me-2"></i>История изменений</h1></div>
+<div class="card bg-light border-0 shadow-sm mb-4"><div class="card-body">
+  <form class="row g-2 align-items-end" method="get">
+    <div class="col-md-3"><label class="form-label">Пользователь</label><select class="form-select" name="user_id"><option value="">Все</option>{% for user in users %}<option value="{{ user.id }}" {% if current_filters.user_id == user.id|string %}selected{% endif %}>{{ user.full_name or user.username }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">Тип объекта</label><select class="form-select" name="entity_type"><option value="">Все</option>{% for entity_type in entity_types %}<option value="{{ entity_type }}" {% if current_filters.entity_type == entity_type %}selected{% endif %}>{{ entity_type }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">Дата с</label><input class="form-control" type="date" name="date_from" value="{{ current_filters.date_from }}"></div>
+    <div class="col-md-2"><label class="form-label">Дата по</label><input class="form-control" type="date" name="date_to" value="{{ current_filters.date_to }}"></div>
+    <div class="col-md-3 d-flex gap-2"><button class="btn btn-primary" type="submit">Найти</button><a class="btn btn-outline-secondary" href="{{ url_for('audit.list_logs') }}">Сбросить</a></div>
+  </form>
+</div></div>
+<div class="card shadow-sm"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>Дата/Время</th><th>Пользователь</th><th>Действие</th><th>Объект</th><th>Детали</th></tr></thead><tbody>
+{% for log in logs %}<tr><td class="text-nowrap">{{ log.created_at.strftime('%d.%m.%Y %H:%M') }}</td><td>{{ log.user.full_name if log.user else 'Система' }}</td><td><span class="badge text-bg-{{ {'create':'success','update':'warning','delete':'danger','fired':'danger','approve':'success','reject':'danger'}.get(log.action, 'secondary') }}">{{ ACTION_RU.get(log.action, log.action) }}</span></td><td>{{ ENTITY_TYPES_RU.get(log.entity_type, log.entity_type) }} #{{ log.entity_id }}</td><td>{{ log.details or '—' }}</td></tr>{% else %}<tr><td colspan="5" class="text-center text-muted py-4">Записей не найдено</td></tr>{% endfor %}
+</tbody></table></div>
+{% if pagination.pages > 1 %}<nav class="p-3"><ul class="pagination mb-0">{% for page in pagination.iter_pages() %}{% if page %}<li class="page-item {% if page == pagination.page %}active{% endif %}"><a class="page-link" href="{{ url_for('audit.list_logs', page=page, **current_filters) }}">{{ page }}</a></li>{% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}{% endfor %}</ul></nav>{% endif %}
+</div>
+{% endblock %}

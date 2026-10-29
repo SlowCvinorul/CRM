@@ -1,4 +1,17 @@
 body { min-height: 100vh; }
+.app-navbar .navbar-brand { white-space: nowrap; }
+.app-navbar .navbar-nav .nav-link { white-space: nowrap; padding-inline: .4rem; font-size: .92rem; }
+.app-navbar .navbar-nav .nav-item { flex-shrink: 0; }
+.app-navbar .navbar-user { flex-shrink: 0; }
+.app-navbar .navbar-user-name { display: inline-block; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.navbar.navbar-dark .navbar-nav .nav-link { color: rgba(255,255,255,.78); }
+.navbar.navbar-dark .navbar-nav .nav-link:hover,
+.navbar.navbar-dark .navbar-nav .nav-link:focus,
+.navbar.navbar-dark .navbar-nav .nav-link.active { color: #fff; }
+@media (min-width: 992px) {
+  .navbar .dropdown:hover > .dropdown-menu,
+  .navbar .dropdown:focus-within > .dropdown-menu { display: block; }
+}
 .section-card { transition: transform .2s ease, box-shadow .2s ease; }
 .section-card:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.12) !important; }
 .card-disabled { opacity: .7; cursor: not-allowed; filter: grayscale(.3); }
@@ -31,3 +44,11 @@ body { min-height: 100vh; }
 .timesheet-day:hover { filter: brightness(.96); }
 .timesheet-empty-day { display: block; min-height: 72px; }
 .timesheet-legend { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .2rem; vertical-align: -.05rem; }
+.vacation-calendar { table-layout: fixed; }
+.vacation-calendar th { background: #f5f7f9; }
+.calendar-day { height: 7.5rem; vertical-align: top; padding: .45rem !important; }
+.calendar-weekend { background-color: #f1f3f5 !important; }
+.calendar-empty { background-color: #fafafa !important; }
+.calendar-day.has-vacation { background-color: #e8f3ff; }
+.calendar-day-number { font-weight: 700; margin-bottom: .25rem; }
+.calendar-vacation { font-size: .76rem; line-height: 1.25; margin-bottom: .18rem; overflow-wrap: anywhere; }

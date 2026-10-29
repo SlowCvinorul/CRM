@@ -33,6 +33,8 @@ def create_app() -> Flask:
     from app.blueprints.reports import reports_bp
     from app.blueprints.dashboard import dashboard_bp
     from app.blueprints.timesheets import timesheets_bp
+    from app.blueprints.profile import profile_bp
+    from app.blueprints.audit import audit_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(main_bp, url_prefix="/")
@@ -43,11 +45,18 @@ def create_app() -> Flask:
     app.register_blueprint(reports_bp, url_prefix="/reports")
     app.register_blueprint(dashboard_bp, url_prefix="/dashboard")
     app.register_blueprint(timesheets_bp, url_prefix="/timesheets")
+    app.register_blueprint(profile_bp, url_prefix="/profile")
+    app.register_blueprint(audit_bp, url_prefix="/audit")
 
     @app.errorhandler(CSRFError)
     def handle_csrf_error(error: CSRFError):
         flash("Сессия истекла. Обновите страницу и попробуйте снова.", "warning")
         return redirect(request.referrer or url_for("main.index"))
+
+    @app.errorhandler(403)
+    def handle_forbidden(error):
+        flash("У вас нет прав для доступа к этой странице", "danger")
+        return redirect(url_for("main.index"))
 
     @login_manager.user_loader
     def load_user(user_id: str) -> User | None:
@@ -65,6 +74,17 @@ def create_app() -> Flask:
         db.session.add(user)
         db.session.commit()
         click.echo("Пользователь admin создан (пароль: admin).")
+
+    @app.cli.command("make-hr")
+    @click.argument("username")
+    def make_hr(username: str) -> None:
+        """Назначить пользователю роль HR."""
+        user = db.session.scalar(db.select(User).where(User.username == username))
+        if user is None:
+            raise click.ClickException(f"Пользователь {username} не найден.")
+        user.role = "hr"
+        db.session.commit()
+        click.echo(f"Пользователю {username} назначена роль HR")
 
     @app.cli.command("seed-demo")
     def seed_demo() -> None:
@@ -216,6 +236,38 @@ def create_app() -> Flask:
                     employee=employee, work_date=work_date, status=status, hours=8,
                 ))
                 created_timesheets += 1
+        # Демонстрационные роли и связанные с ними заявки.
+        demo_accounts = [
+            ("hr_ivanova", "Иванова Ирина HR", "hr", "hr", None),
+            ("manager_petrov", "Петров Пётр", "manager", "manager", None),
+            ("emp_sidorov", "Сидоров Дмитрий Андреевич", "employee", "employee", "Сидоров Дмитрий Андреевич"),
+        ]
+        for username, full_name, role, password, employee_name in demo_accounts:
+            user = db.session.scalar(db.select(User).where(User.username == username))
+            employee = employee_by_name.get(employee_name) if employee_name else None
+            if user is None:
+                user = User(username=username, full_name=full_name, role=role,
+                            employee=employee, must_change_password=False)
+                user.set_password(password)
+                db.session.add(user)
+            elif employee is not None and user.employee is None:
+                user.employee = employee
+        pending_specs = [
+            ("Иванов Иван Сергеевич", "annual", 10),
+            ("Петрова Анна Викторовна", "unpaid", 20),
+            ("Сидоров Дмитрий Андреевич", "study", 30),
+        ]
+        for employee_name, vacation_type, offset in pending_specs:
+            employee = employee_by_name.get(employee_name)
+            start = today + timedelta(days=offset)
+            exists = db.session.scalar(db.select(Vacation.id).where(
+                Vacation.employee_id == employee.id if employee else False,
+                Vacation.status == "pending", Vacation.date_from == start,
+            )) if employee else None
+            if employee and exists is None:
+                db.session.add(Vacation(employee=employee, vacation_type=vacation_type,
+                    date_from=start, date_to=start + timedelta(days=6), status="pending",
+                    comment="Демонстрационная заявка"))
         db.session.commit()
         click.echo(
             f"Создано: {created_departments} отделов, {created_positions} должностей, "

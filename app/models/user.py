@@ -12,9 +12,12 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     full_name = db.Column(db.String(150), nullable=False, default="")
     role = db.Column(db.String(20), nullable=False, default="hr")
+    employee_id = db.Column(db.Integer, db.ForeignKey("employees.id"), unique=True, nullable=True)
+    must_change_password = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(
         db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
     )
+    employee = db.relationship("Employee", back_populates="user")
 
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)

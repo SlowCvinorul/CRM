@@ -1,15 +1,15 @@
 from flask import flash, redirect, render_template, url_for
-from flask_login import login_required
 from sqlalchemy import func
 
 from app.blueprints.positions import positions_bp
 from app.extensions import db
 from app.models import Position
 from app.forms import DeleteForm, PositionForm
+from app.utils import role_required
 
 
 @positions_bp.get("/")
-@login_required
+@role_required("admin", "hr")
 def list_positions():
     positions = db.session.scalars(db.select(Position).order_by(Position.title)).all()
     counts = dict(db.session.execute(
@@ -23,7 +23,7 @@ def list_positions():
 
 
 @positions_bp.route("/new", methods=["GET", "POST"])
-@login_required
+@role_required("admin", "hr")
 def new_position():
     form = PositionForm()
     if form.validate_on_submit():
@@ -45,7 +45,7 @@ def new_position():
 
 
 @positions_bp.route("/<int:position_id>/edit", methods=["GET", "POST"])
-@login_required
+@role_required("admin", "hr")
 def edit_position(position_id: int):
     position = db.get_or_404(Position, position_id)
     form = PositionForm(obj=position)
@@ -66,7 +66,7 @@ def edit_position(position_id: int):
 
 
 @positions_bp.post("/<int:position_id>/delete")
-@login_required
+@role_required("admin", "hr")
 def delete_position(position_id: int):
     position = db.get_or_404(Position, position_id)
     if not DeleteForm().validate_on_submit():

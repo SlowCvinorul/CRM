@@ -2,15 +2,17 @@ from datetime import date, datetime
 from io import BytesIO
 
 from flask import flash, redirect, render_template, request, send_file, url_for
-from flask_login import login_required
+from flask_login import current_user
 from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
 from openpyxl import Workbook, load_workbook
 
 from app.blueprints.employees import employees_bp
 from app.extensions import db
-from app.models import Department, Employee, Position
+from app.models import Department, Employee, Position, User
 from app.forms import DeleteForm, EmployeeForm
+from app.utils import generate_login, generate_temp_password, role_required
+from app.services.audit_service import log_action
 
 STATUSES = {"active": "Активен", "vacation": "В отпуске", "fired": "Уволен"}
 SORTS = {
@@ -80,6 +82,12 @@ def form_data(form: EmployeeForm, employee: Employee | None = None):
 
 
 def save_employee(form: EmployeeForm, employee: Employee | None = None):
+    is_new = employee is None
+    old_values = None if is_new else {
+        "salary": employee.salary,
+        "department_id": employee.department_id,
+        "position_id": employee.position_id,
+    }
     if employee is None:
         employee = Employee()
         db.session.add(employee)
@@ -93,12 +101,23 @@ def save_employee(form: EmployeeForm, employee: Employee | None = None):
     employee.salary = form.salary.data
     employee.status = form.status.data
     db.session.commit()
+    if is_new:
+        log_action("create", "Employee", employee.id, f"Добавлен сотрудник {employee.full_name}")
+    else:
+        changes = []
+        if old_values["salary"] != employee.salary:
+            changes.append(f"Зарплата изменена с {old_values['salary']} на {employee.salary}")
+        if old_values["department_id"] != employee.department_id:
+            changes.append(f"Отдел изменён с ID {old_values['department_id']} на ID {employee.department_id}")
+        if old_values["position_id"] != employee.position_id:
+            changes.append(f"Должность изменена с ID {old_values['position_id']} на ID {employee.position_id}")
+        log_action("update", "Employee", employee.id, "; ".join(changes) or "Данные сотрудника обновлены")
     flash("Данные сотрудника сохранены.", "success")
     return redirect(url_for("employees.detail_employee", employee_id=employee.id))
 
 
 @employees_bp.get("/")
-@login_required
+@role_required("admin", "hr")
 def list_employees():
     args = request.args
     filters = {key: args.get(key, "").strip() for key in (
@@ -145,7 +164,7 @@ def list_employees():
 
 
 @employees_bp.get("/import/template")
-@login_required
+@role_required("admin", "hr")
 def import_template():
     workbook = Workbook()
     sheet = workbook.active
@@ -176,7 +195,7 @@ def import_template():
 
 
 @employees_bp.route("/import", methods=["GET", "POST"])
-@login_required
+@role_required("admin", "hr")
 def import_employees():
     if request.method == "GET":
         return render_template("employees/import.html")
@@ -268,7 +287,7 @@ def import_employees():
 
 
 @employees_bp.get("/archive")
-@login_required
+@role_required("admin", "hr")
 def archive():
     search = request.args.get("q", "").strip()
     query = db.select(Employee).options(
@@ -286,7 +305,7 @@ def archive():
 
 
 @employees_bp.route("/new", methods=["GET", "POST"])
-@login_required
+@role_required("admin", "hr")
 def new_employee():
     form = EmployeeForm()
     prepare_form_choices(form)
@@ -296,7 +315,7 @@ def new_employee():
 
 
 @employees_bp.get("/<int:employee_id>")
-@login_required
+@role_required("admin", "hr")
 def detail_employee(employee_id: int):
     employee = db.get_or_404(Employee, employee_id)
     vacations = sorted(employee.vacations, key=lambda item: item.date_from, reverse=True)[:5]
@@ -309,7 +328,7 @@ def detail_employee(employee_id: int):
 
 
 @employees_bp.route("/<int:employee_id>/edit", methods=["GET", "POST"])
-@login_required
+@role_required("admin", "hr")
 def edit_employee(employee_id: int):
     employee = db.get_or_404(Employee, employee_id)
     form = EmployeeForm(obj=employee)
@@ -320,7 +339,7 @@ def edit_employee(employee_id: int):
 
 
 @employees_bp.post("/<int:employee_id>/delete")
-@login_required
+@role_required("admin")
 def delete_employee(employee_id: int):
     employee = db.get_or_404(Employee, employee_id)
     if not DeleteForm().validate_on_submit():
@@ -329,12 +348,13 @@ def delete_employee(employee_id: int):
     employee.status = "fired"
     employee.fired_date = date.today()
     db.session.commit()
+    log_action("fired", "Employee", employee.id, f"Сотрудник {employee.full_name} уволен")
     flash("Сотрудник переведён в архив (уволен)", "success")
     return redirect(url_for("employees.list_employees"))
 
 
 @employees_bp.post("/<int:employee_id>/restore")
-@login_required
+@role_required("admin", "hr")
 def restore_employee(employee_id: int):
     employee = db.get_or_404(Employee, employee_id)
     if not DeleteForm().validate_on_submit():
@@ -343,5 +363,77 @@ def restore_employee(employee_id: int):
     employee.status = "active"
     employee.fired_date = None
     db.session.commit()
+    log_action("update", "Employee", employee.id, f"Сотрудник {employee.full_name} восстановлен")
     flash("Сотрудник восстановлен.", "success")
     return redirect(url_for("employees.archive"))
+
+
+def _can_manage_access() -> bool:
+    return current_user.role in {"admin", "hr"}
+
+
+@employees_bp.post("/<int:employee_id>/create_user")
+@role_required("admin", "hr")
+def create_user(employee_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    if not _can_manage_access():
+        flash("Недостаточно прав для управления доступом.", "danger")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    if not DeleteForm().validate_on_submit():
+        flash("Не удалось проверить форму. Обновите страницу.", "warning")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    if employee.user is not None:
+        flash("Учетная запись уже создана", "warning")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    temp_password = generate_temp_password()
+    user = User(username=generate_login(employee.full_name), full_name=employee.full_name,
+                role="employee", employee=employee, must_change_password=True)
+    user.set_password(temp_password)
+    db.session.add(user)
+    db.session.commit()
+    flash(f"Учетная запись создана! Логин: {user.username}, Временный пароль: {temp_password}. Сообщите их сотруднику.", "success")
+    return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+
+
+@employees_bp.post("/<int:employee_id>/reset_password")
+@role_required("admin", "hr")
+def reset_password(employee_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    if not _can_manage_access():
+        flash("Недостаточно прав для управления доступом.", "danger")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    if not DeleteForm().validate_on_submit():
+        flash("Не удалось проверить форму. Обновите страницу.", "warning")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    if employee.user is None:
+        flash("Учетная запись еще не создана", "warning")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    temp_password = generate_temp_password()
+    employee.user.set_password(temp_password)
+    employee.user.must_change_password = True
+    db.session.commit()
+    flash(f"Временный пароль для {employee.user.username}: {temp_password}", "success")
+    return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+
+
+@employees_bp.post("/<int:employee_id>/change_role")
+@role_required("admin", "hr")
+def change_role(employee_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    if employee.user is None:
+        flash("У сотрудника нет учетной записи.", "warning")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    if current_user.id == employee.user.id:
+        flash("Вы не можете изменить свою собственную роль", "danger")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    role = request.form.get("role", "").strip()
+    if role not in {"employee", "manager", "hr", "admin"}:
+        flash("Выбрана недопустимая роль.", "danger")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    if current_user.role == "hr" and role not in {"employee", "manager"}:
+        flash("У вас нет прав назначать эту роль", "danger")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    employee.user.role = role
+    db.session.commit()
+    flash("Роль успешно изменена", "success")
+    return redirect(url_for("employees.detail_employee", employee_id=employee.id))

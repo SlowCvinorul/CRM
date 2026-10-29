@@ -2,7 +2,7 @@ import calendar
 from datetime import date
 
 from flask import jsonify, render_template, request
-from flask_login import login_required
+from app.utils import role_required
 
 from app.blueprints.timesheets import timesheets_bp
 from app.extensions import db
@@ -14,7 +14,7 @@ VALID_STATUSES = set(STATUS_LABELS)
 
 
 @timesheets_bp.get("/")
-@login_required
+@role_required("admin", "hr", "manager")
 def index():
     employees = db.session.scalars(
         db.select(Employee).where(Employee.status != "fired").order_by(Employee.full_name)
@@ -48,7 +48,7 @@ def index():
 
 
 @timesheets_bp.post("/mark")
-@login_required
+@role_required("admin", "hr", "manager")
 def mark():
     employee_id = request.form.get("employee_id", type=int)
     raw_date = request.form.get("work_date", "")
