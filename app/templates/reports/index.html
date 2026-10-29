@@ -7,31 +7,81 @@
 </div>
 <div class="row row-cols-1 row-cols-md-2 g-4">
   <div class="col">
-    <section class="card h-100 border-0 shadow-sm">
-      <div class="card-body d-flex flex-column">
+    <section class="card border-0 shadow-sm">
+      <div class="card-body p-3">
         <div class="d-flex align-items-start gap-3 mb-3">
           <i class="bi bi-people fs-3 text-primary" aria-hidden="true"></i>
           <div><h2 class="h5 mb-1">Списочный состав сотрудников</h2><p class="text-muted mb-0">Полный список сотрудников с должностями и отделами</p></div>
         </div>
-        <div class="d-flex flex-wrap gap-2 mt-auto">
-          <a class="btn btn-sm btn-success" href="{{ url_for('reports.employees_excel') }}"><i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Скачать Excel</a>
-          <a class="btn btn-sm btn-danger" href="{{ url_for('reports.employees_pdf') }}"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Скачать PDF</a>
-        </div>
+        <form method="get" action="{{ url_for('reports.employees_excel') }}" id="employee-report-form">
+          <input type="hidden" name="columns" id="employee-columns-value">
+          <fieldset>
+            <legend class="h6 mb-2">Колонки отчёта</legend>
+            <div class="row row-cols-2 g-1 mb-2" id="employee-columns">
+              {% set employee_columns = [
+                ('full_name', 'ФИО'), ('department', 'Отдел'), ('position', 'Должность'),
+                ('hire_date', 'Дата приема'), ('salary', 'Зарплата'), ('status', 'Статус'),
+                ('phone', 'Телефон'), ('email', 'Email')
+              ] %}
+              {% for value, label in employee_columns %}
+              <div class="form-check">
+                <input class="form-check-input employee-column" type="checkbox" name="column_option" value="{{ value }}" id="employee-column-{{ value }}"{% if value == 'full_name' %} checked{% endif %}>
+                <label class="form-check-label" for="employee-column-{{ value }}">{{ label }}</label>
+              </div>
+              {% endfor %}
+            </div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="select-all-employees">Выбрать все</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="clear-all-employees">Снять все</button>
+            </div>
+          </fieldset>
+          <div class="row g-2 mb-3">
+            <div class="col-sm-6">
+              <label class="form-label small mb-1" for="employee-department">Отдел</label>
+              <select class="form-select form-select-sm" id="employee-department" name="department_id">
+                <option value="">Все отделы</option>
+                {% for department in departments %}<option value="{{ department.id }}">{{ department.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small mb-1" for="employee-status">Статус</label>
+              <select class="form-select form-select-sm" id="employee-status" name="status">
+                <option value="">Все статусы</option><option value="active">Активен</option><option value="vacation">В отпуске</option><option value="fired">Уволен</option>
+              </select>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-sm btn-success" type="submit"><i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Скачать Excel</button>
+          <button class="btn btn-sm btn-danger" type="submit" formaction="{{ url_for('reports.employees_pdf') }}"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Скачать PDF</button>
+          </div>
+        </form>
       </div>
     </section>
   </div>
   <div class="col">
-    <section class="card h-100 border-0 shadow-sm">
-      <div class="card-body d-flex flex-column">
+    <section class="card border-0 shadow-sm">
+      <div class="card-body p-3">
         <div class="d-flex align-items-start gap-3 mb-3">
           <i class="bi bi-calendar2-week fs-3 text-primary" aria-hidden="true"></i>
-          <div><h2 class="h5 mb-1">График отпусков</h2><p class="text-muted mb-0">Список всех отпусков с периодами и статусами</p></div>
+          <div><h2 class="h5 mb-1">График отпусков</h2><p class="text-muted mb-0">Отпуска сотрудников по выбранному отделу</p></div>
         </div>
-        <div class="mt-auto">
-          <a class="btn btn-sm btn-success" href="{{ url_for('reports.vacations_excel') }}"><i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Скачать Excel</a>
-        </div>
+        <form method="get" action="{{ url_for('reports.vacations_excel') }}" class="row g-2 align-items-end">
+          <div class="col"><label class="form-label small mb-1" for="vacation-department">Отдел</label><select class="form-select form-select-sm" id="vacation-department" name="department_id"><option value="">Все отделы</option>{% for department in departments %}<option value="{{ department.id }}">{{ department.name }}</option>{% endfor %}</select></div>
+          <div class="col-auto"><button class="btn btn-sm btn-success" type="submit"><i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Скачать Excel</button></div>
+        </form>
       </div>
     </section>
   </div>
 </div>
+<script>
+  document.getElementById('employee-report-form').addEventListener('submit', function () {
+    document.getElementById('employee-columns-value').value = Array.from(document.querySelectorAll('.employee-column:checked')).map(function (checkbox) { return checkbox.value; }).join(',');
+  });
+  document.getElementById('select-all-employees').addEventListener('click', function () {
+    document.querySelectorAll('.employee-column').forEach(function (checkbox) { checkbox.checked = true; });
+  });
+  document.getElementById('clear-all-employees').addEventListener('click', function () {
+    document.querySelectorAll('.employee-column').forEach(function (checkbox) { checkbox.checked = false; });
+  });
+</script>
 {% endblock %}
