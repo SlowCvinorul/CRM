@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ article.title }} · База знаний{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('knowledge.list_articles') }}" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Все статьи</a></p>
+<article class="card border-0 shadow-sm"><div class="card-body p-4 p-lg-5">
+  {% if article.category %}<span class="badge text-bg-primary mb-3">{{ article.category }}</span>{% endif %}
+  <h1 class="h2 mb-2">{{ article.title }}</h1>
+  <p class="text-muted small">{{ article.created_at.strftime('%d.%m.%Y') }}{% if article.author %} · {{ article.author.full_name }}{% endif %}{% if not article.is_published %} · <span class="badge text-bg-warning">Черновик</span>{% endif %}</p>
+  <div class="knowledge-content mt-4">{{ article.content }}</div>
+  {% if current_user.role in ['admin', 'hr'] %}<div class="d-flex gap-2 border-top mt-4 pt-3"><a class="btn btn-outline-primary" href="{{ url_for('knowledge.edit', article_id=article.id) }}"><i class="bi bi-pencil me-1"></i>Редактировать</a><form method="post" action="{{ url_for('knowledge.delete', article_id=article.id) }}" onsubmit="return confirm('Удалить статью?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger" type="submit"><i class="bi bi-trash me-1"></i>Удалить</button></form></div>{% endif %}
+</div></article>
+{% endblock %}

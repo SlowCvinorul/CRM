@@ -1,6 +1,6 @@
 from datetime import date
 
-from flask import flash, redirect, render_template, url_for
+from flask import flash, redirect, render_template, send_file, url_for
 from flask_login import current_user, login_required
 
 from app.blueprints.profile import profile_bp
@@ -9,6 +9,11 @@ from app.extensions import db
 from app.forms import ProfileForm
 from app.forms.vacation import VacationForm
 from app.models import Vacation
+from app.services.audit_service import log_action
+from app.services.document_service import (
+    generate_employment_certificate,
+    generate_vacation_application,
+)
 
 
 @profile_bp.get("/")
@@ -26,6 +31,37 @@ def index():
     return render_template("profile/index.html", employee=employee, vacations=vacations,
                            timesheets=timesheets,
                            vacation_types=dict(VACATION_TYPES))
+
+
+@profile_bp.get("/documents/employment_certificate")
+@login_required
+def employment_certificate_document():
+    employee = current_user.employee
+    if employee is None:
+        return "Доступ запрещен", 403
+    return send_file(
+        generate_employment_certificate(employee),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"spravka_{employee.id}.pdf",
+    )
+
+
+@profile_bp.get("/vacations/<int:vacation_id>/application")
+@login_required
+def vacation_application_document(vacation_id: int):
+    employee = current_user.employee
+    if employee is None:
+        return "Доступ запрещен", 403
+    vacation = db.get_or_404(Vacation, vacation_id)
+    if vacation.employee_id != employee.id:
+        return "Доступ запрещен", 403
+    return send_file(
+        generate_vacation_application(vacation),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"zayavlenie_otpusk_{vacation.id}.pdf",
+    )
 
 
 @profile_bp.route("/edit", methods=["GET", "POST"])
@@ -64,6 +100,10 @@ def new_vacation():
         )
         db.session.add(vacation)
         db.session.commit()
+        log_action(
+            "create", "Vacation", vacation.id,
+            f"Создана заявка на отпуск с {vacation.date_from} по {vacation.date_to}",
+        )
         flash("Заявка отправлена на согласование", "success")
         return redirect(url_for("profile.index"))
     return render_template("profile/vacation_form.html", form=form, vacation_types=dict(VACATION_TYPES))

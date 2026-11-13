@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Годовой график отпусков — {{ config.APPLICATION_NAME }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0"><i class="bi bi-calendar-range me-2"></i>Годовой график отпусков</h1>
+  <a class="btn btn-outline-info btn-sm" href="{{ url_for('vacations.calendar_view') }}"><i class="bi bi-calendar3 me-1"></i>К месячному календарю</a>
+</div>
+
+<form class="card filter-panel mb-3" method="get" action="{{ url_for('vacations.yearly_view') }}">
+  <div class="card-body d-flex flex-wrap align-items-end gap-2">
+    <div>
+      <label class="form-label mb-1" for="year">Год</label>
+      <select class="form-select" id="year" name="year">
+        {% for year_option in years %}<option value="{{ year_option }}" {% if year == year_option %}selected{% endif %}>{{ year_option }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-info text-white" type="submit"><i class="bi bi-eye me-1"></i>Показать</button>
+  </div>
+</form>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h2 class="h4 mb-0">{{ year }} год</h2>
+  <span class="small text-muted">В графике отображаются только одобренные отпуска и больничные. Заявки на согласовании не учитываются</span>
+</div>
+<div class="table-responsive bg-white border rounded shadow-sm">
+  <table class="table table-bordered yearly-vacation-matrix align-middle mb-0">
+    <thead><tr><th scope="col">Сотрудник</th>{% for month in months %}<th scope="col" class="text-center">{{ month.name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for employee in employees %}
+      <tr>
+        <th scope="row" class="yearly-employee-cell"><div>{{ employee.full_name }}</div><small class="text-muted">{{ employee.department.name }}</small></th>
+        {% for month in months %}
+          {% set cell = namespace(days=0, sick=false) %}
+          {% for vacation in vacations if vacation.employee_id == employee.id %}
+            {% if vacation.date_from <= month.end and vacation.date_to >= month.start %}
+              {% set overlap_start = vacation.date_from if vacation.date_from > month.start else month.start %}
+              {% set overlap_end = vacation.date_to if vacation.date_to < month.end else month.end %}
+              {% set cell.days = cell.days + (overlap_end - overlap_start).days + 1 %}
+              {% if vacation.vacation_type == 'sick' %}{% set cell.sick = true %}{% endif %}
+            {% endif %}
+          {% endfor %}
+          <td class="yearly-vacation-cell {% if cell.days %}{% if cell.sick %}yearly-sick bg-warning{% else %}yearly-annual bg-info{% endif %}{% endif %}" {% if cell.days %}title="{{ cell.days }} дн. в месяце"{% endif %}>{% if cell.days %}<span>{{ cell.days }} дн.</span>{% endif %}</td>
+        {% endfor %}
+      </tr>
+    {% else %}<tr><td colspan="13" class="text-center text-muted py-4">Активные сотрудники не найдены</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="yearly-vacation-legend d-flex flex-wrap gap-3 mt-3 small">
+  <span><i class="yearly-legend-color yearly-legend-annual"></i>Отпуск</span>
+  <span><i class="yearly-legend-color yearly-legend-sick"></i>Больничный</span>
+</div>
+{% endblock %}

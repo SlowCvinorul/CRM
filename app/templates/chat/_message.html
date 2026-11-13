@@ -1,0 +1,9 @@
+<div class="d-flex mb-3 {% if message.sender_id == current_user.id %}justify-content-end{% else %}justify-content-start{% endif %}">
+  <div class="chat-msg {% if message.sender_id == current_user.id %}chat-msg-my{% else %}chat-msg-other{% endif %}">
+    <div class="d-flex justify-content-between gap-3 small mb-1">
+      <strong>{{ message.sender.full_name or message.sender.username }}</strong>
+      <time datetime="{{ message.created_at.isoformat() }}">{{ message.created_at.strftime('%H:%M') }}</time>
+    </div>
+    <div class="chat-message-content">{{ message.content }}</div>
+  </div>
+</div>

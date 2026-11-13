@@ -1,7 +1,7 @@
 import calendar
 from datetime import date, datetime
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from sqlalchemy.orm import joinedload
 
@@ -12,6 +12,7 @@ from app.forms.vacation import VacationForm
 from app.models import Department, Employee, Vacation
 from app.utils import role_required
 from app.services.audit_service import log_action
+from app.services.document_service import generate_vacation_application, generate_vacation_order
 
 
 def _sync_employee_status(employee: Employee) -> None:
@@ -72,6 +73,60 @@ def _department_overlaps(
     return db.session.scalars(query).all()
 
 
+@vacations_bp.get("/yearly")
+@role_required("admin", "hr", "manager")
+def yearly_view():
+    """Annual vacation schedule grouped by employee and month."""
+    today = date.today()
+    year = request.args.get("year", today.year, type=int)
+    if not 1900 <= year <= 2100:
+        year = today.year
+
+    year_start = date(year, 1, 1)
+    year_end = date(year, 12, 31)
+    # Keep the employee list independent from the year's vacation records:
+    # employees without a vacation still need an empty row in the schedule.
+    employees = (
+        Employee.query
+        .options(joinedload(Employee.department))
+        .filter_by(status="active")
+        .order_by(Employee.full_name)
+        .all()
+    )
+    vacations = db.session.scalars(
+        db.select(Vacation)
+        .join(Vacation.employee)
+        .options(joinedload(Vacation.employee))
+        .where(
+            Vacation.status == "approved",
+            Vacation.date_from <= year_end,
+            Vacation.date_to >= year_start,
+        )
+        .order_by(Vacation.date_from, Vacation.employee_id)
+    ).all()
+    month_names = (
+        "Янв", "Фев", "Мар", "Апр", "Май", "Июн",
+        "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек",
+    )
+    months = [
+        {
+            "number": month,
+            "name": month_names[month - 1],
+            "start": date(year, month, 1),
+            "end": date(year, month, calendar.monthrange(year, month)[1]),
+        }
+        for month in range(1, 13)
+    ]
+    years = list(range(today.year - 5, today.year + 6))
+    if year not in years:
+        years.append(year)
+        years.sort()
+    return render_template(
+        "vacations/yearly.html", year=year, years=years, months=months,
+        employees=employees, vacations=vacations,
+    )
+
+
 def _save_form(form: VacationForm, vacation: Vacation | None = None):
     is_new = vacation is None
     old_status = vacation.status if vacation else None
@@ -113,7 +168,10 @@ def _save_form(form: VacationForm, vacation: Vacation | None = None):
         _sync_employee_status(vacation.employee)
     db.session.commit()
     if is_new:
-        log_action("create", "Vacation", vacation.id, f"Создан отпуск для {vacation.employee.full_name}")
+        log_action(
+            "create", "Vacation", vacation.id,
+            f"Создана заявка на отпуск с {vacation.date_from} по {vacation.date_to}",
+        )
     elif old_status != vacation.status:
         action = "approve" if vacation.status == "approved" else "reject" if vacation.status == "rejected" else "update"
         details = "Отпуск одобрен" if action == "approve" else "Отпуск отклонен" if action == "reject" else f"Статус отпуска изменён на {vacation.status}"
@@ -138,7 +196,7 @@ def calendar_view():
     query = db.select(Vacation).join(Vacation.employee).options(
         joinedload(Vacation.employee).joinedload(Employee.department)
     ).where(
-        Vacation.status.notin_(("cancelled", "rejected")),
+        Vacation.status == "approved",
         Vacation.date_from <= month_end,
         Vacation.date_to >= month_start,
     )
@@ -163,6 +221,7 @@ def calendar_view():
         entry = {
             "name": display_name,
             "department": vacation.employee.department.name,
+            "vacation_type": vacation.vacation_type,
         }
         for day in range(start.day, end.day + 1):
             by_day[day].append(entry)
@@ -236,6 +295,22 @@ def list_vacations():
     )
 
 
+@vacations_bp.get("/<int:vacation_id>/document/order")
+@role_required("admin", "hr")
+def vacation_order_document(vacation_id: int):
+    vacation = db.get_or_404(Vacation, vacation_id)
+    return send_file(generate_vacation_order(vacation), mimetype="application/pdf",
+                     as_attachment=True, download_name=f"prikaz_otpusk_{vacation.id}.pdf")
+
+
+@vacations_bp.get("/<int:vacation_id>/document/application")
+@role_required("admin", "hr")
+def vacation_application_document(vacation_id: int):
+    vacation = db.get_or_404(Vacation, vacation_id)
+    return send_file(generate_vacation_application(vacation), mimetype="application/pdf",
+                     as_attachment=True, download_name=f"zayavlenie_otpusk_{vacation.id}.pdf")
+
+
 @vacations_bp.route("/new", methods=["GET", "POST"])
 @role_required("admin", "hr")
 def new_vacation():
@@ -293,11 +368,10 @@ def reject_vacation(vacation_id: int):
 def delete_vacation(vacation_id: int):
     vacation = db.get_or_404(Vacation, vacation_id)
     employee = vacation.employee
-    employee_name = employee.full_name
     db.session.delete(vacation)
     _sync_employee_status(employee)
     db.session.commit()
-    log_action("delete", "Vacation", vacation_id, f"Отпуск сотрудника {employee_name} удалён")
+    log_action("delete", "Vacation", vacation_id, "Заявка на отпуск удалена")
     flash("Отпуск удалён.", "success")
     return _list_redirect()
 

@@ -8,6 +8,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 </head>
 <body class="bg-light" hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>
@@ -20,9 +21,11 @@
         <ul class="navbar-nav me-auto flex-nowrap">
           <li class="nav-item"><a class="nav-link {% if request.endpoint and request.endpoint.startswith('main.') %}active{% endif %}" href="{{ url_for('main.index') }}"><i class="bi bi-house me-1"></i>Главная</a></li>
           <li class="nav-item"><a class="nav-link text-nowrap {% if request.endpoint and request.endpoint.startswith('profile.') %}active{% endif %}" href="{{ url_for('profile.index') }}"><i class="bi bi-person-circle me-1"></i>Личный кабинет</a></li>
+          <li class="nav-item"><a class="nav-link text-nowrap {% if request.endpoint and request.endpoint.startswith('knowledge.') %}active{% endif %}" href="{{ url_for('knowledge.list_articles') }}"><i class="bi bi-journal-text me-1"></i>База знаний</a></li>
+          <li class="nav-item"><a class="nav-link text-nowrap {% if request.endpoint and request.endpoint.startswith('chat.') %}active{% endif %}" href="{{ url_for('chat.index') }}"><i class="bi bi-chat-dots me-1"></i>Чат</a></li>
           {% if current_user.role in ['admin', 'hr'] %}
-          <li class="nav-item dropdown"><a class="nav-link dropdown-toggle {% if request.endpoint and request.endpoint.startswith(('employees.', 'departments.', 'positions.')) %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-people me-1"></i>Персонал</a>
-            <ul class="dropdown-menu"><li><a class="dropdown-item" href="{{ url_for('employees.list_employees') }}">Сотрудники</a></li><li><a class="dropdown-item" href="{{ url_for('departments.list_departments') }}">Отделы</a></li><li><a class="dropdown-item" href="{{ url_for('positions.list_positions') }}">Должности</a></li></ul>
+          <li class="nav-item dropdown"><a class="nav-link dropdown-toggle {% if request.endpoint and request.endpoint.startswith(('employees.', 'departments.', 'positions.', 'payments.')) %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-people me-1"></i>Персонал</a>
+            <ul class="dropdown-menu"><li><a class="dropdown-item" href="{{ url_for('employees.list_employees') }}">Сотрудники</a></li><li><a class="dropdown-item" href="{{ url_for('departments.list_departments') }}">Отделы</a></li><li><a class="dropdown-item" href="{{ url_for('positions.list_positions') }}">Должности</a></li><li><a class="dropdown-item" href="{{ url_for('payments.list_payment_types') }}">Виды выплат</a></li></ul>
           </li>
           {% endif %}
           {% if current_user.role in ['admin', 'hr', 'manager'] %}
@@ -42,6 +45,21 @@
           <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-stars me-1"></i>AI-ассистент</a><ul class="dropdown-menu dropdown-menu-end"><li><span class="dropdown-item-text"><span class="badge text-bg-secondary me-1">скоро</span>AI-ассистент пока готовится</span></li></ul></li>
         </ul>
         <div class="d-flex align-items-center gap-2 mt-3 mt-xxl-0 navbar-user">
+          <div class="dropdown">
+            <button class="btn btn-outline-light btn-sm dropdown-toggle" type="button" id="settingsMenu" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-gear me-1" aria-hidden="true"></i>Настройки
+            </button>
+            <div class="dropdown-menu dropdown-menu-end p-3 settings-menu" aria-labelledby="settingsMenu">
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" role="switch" id="darkModeToggle">
+                <label class="form-check-label" for="darkModeToggle">Темная тема</label>
+              </div>
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="visuallyImpairedToggle">
+                <label class="form-check-label" for="visuallyImpairedToggle">Версия для слабовидящих</label>
+              </div>
+            </div>
+          </div>
           <span class="text-white small navbar-user-name" title="{{ current_user.full_name }}">{{ current_user.full_name }}</span>
           <span class="badge text-bg-info">{{ {'admin': 'Админ', 'hr': 'HR', 'manager': 'Менеджер', 'employee': 'Сотрудник'}.get(current_user.role, current_user.role) }}</span>
           <a class="btn btn-outline-light btn-sm" href="{{ url_for('auth.logout') }}">Выйти</a>

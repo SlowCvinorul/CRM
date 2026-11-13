@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{% if article %}Редактирование{% else %}Новая статья{% endif %} · База знаний{% endblock %}
+{% block content %}
+<h1 class="h2 mb-4">{% if article %}Редактировать статью{% else %}Новая статья{% endif %}</h1>
+<form method="post" class="card border-0 shadow-sm"><div class="card-body p-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3"><label class="form-label" for="title">Заголовок</label><input class="form-control" id="title" name="title" maxlength="200" required value="{{ request.form.get('title', article.title if article else '') }}"></div>
+  <div class="mb-3"><label class="form-label" for="category">Категория</label><input class="form-control" id="category" name="category" maxlength="50" value="{{ request.form.get('category', article.category if article and article.category else '') }}" placeholder="Например, Отпуска"></div>
+  <div class="mb-3"><label class="form-label" for="content">Текст статьи</label><textarea class="form-control knowledge-editor" id="content" name="content" rows="14" required>{{ request.form.get('content', article.content if article else '') }}</textarea></div>
+  <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">Сохранить</button><a class="btn btn-outline-secondary" href="{{ url_for('knowledge.detail', article_id=article.id) if article else url_for('knowledge.list_articles') }}">Отмена</a></div>
+</div></form>
+{% endblock %}

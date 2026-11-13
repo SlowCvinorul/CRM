@@ -1,7 +1,8 @@
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from io import BytesIO
 
-from flask import flash, redirect, render_template, request, send_file, url_for
+from flask import abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user
 from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
@@ -9,10 +10,15 @@ from openpyxl import Workbook, load_workbook
 
 from app.blueprints.employees import employees_bp
 from app.extensions import db
-from app.models import Department, Employee, Position, User
+from app.models import Department, Employee, Kpi, PaymentType, Payroll, Position, Training, User
 from app.forms import DeleteForm, EmployeeForm
 from app.utils import generate_login, generate_temp_password, role_required
 from app.services.audit_service import log_action
+from app.services.document_service import (
+    generate_employment_certificate,
+    generate_fire_order,
+    generate_hire_order,
+)
 
 STATUSES = {"active": "Активен", "vacation": "В отпуске", "fired": "Уволен"}
 SORTS = {
@@ -315,16 +321,201 @@ def new_employee():
 
 
 @employees_bp.get("/<int:employee_id>")
-@role_required("admin", "hr")
+@role_required("admin", "hr", "manager")
 def detail_employee(employee_id: int):
     employee = db.get_or_404(Employee, employee_id)
     vacations = sorted(employee.vacations, key=lambda item: item.date_from, reverse=True)[:5]
     timesheets = sorted(employee.timesheets, key=lambda item: item.work_date, reverse=True)[:7]
+    today = date.today()
+    payrolls = [item for item in employee.payrolls if item.period_month == today.month and item.period_year == today.year]
+    payroll_total = sum((item.net_amount for item in payrolls), Decimal("0"))
+    training_payment_type = db.session.scalar(
+        db.select(PaymentType).where(PaymentType.name == "Надбавка за обучение")
+    )
+    has_education_bonus = bool(training_payment_type and db.session.scalar(db.select(Payroll.id).where(
+        Payroll.employee_id == employee.id,
+        Payroll.payment_type_id == training_payment_type.id,
+        Payroll.period_month == today.month,
+        Payroll.period_year == today.year,
+    )))
     return render_template(
         "employees/detail.html", employee=employee, statuses=STATUSES,
         plural_years=plural_years, delete_form=DeleteForm(), vacations=vacations,
-        timesheets=timesheets,
+        timesheets=timesheets, payrolls=payrolls, payroll_total=payroll_total,
+        payment_types=db.session.scalars(db.select(PaymentType).order_by(PaymentType.name)).all(),
+        salary_payment_type=db.session.scalar(db.select(PaymentType).where(PaymentType.name == "Оклад")),
+        training_payment_type=training_payment_type,
+        has_education_bonus=has_education_bonus,
+        suggested_payment_type_id=request.args.get("payment_type_id", type=int),
+        suggested_amount=request.args.get("amount", "5000"),
+        current_month=today.month, current_year=today.year,
+        kpis=sorted(employee.kpis, key=lambda item: item.period_end, reverse=True),
+        kpi_average=(sum(item.score for item in employee.kpis if item.score is not None) /
+                     len([item for item in employee.kpis if item.score is not None])
+                     if any(item.score is not None for item in employee.kpis) else None),
     )
+
+
+@employees_bp.post("/<int:employee_id>/kpi/new")
+@role_required("admin", "hr", "manager")
+def new_kpi(employee_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    title = request.form.get("title", "").strip()
+    target_value = request.form.get("target_value", "").strip()
+    try:
+        period_start = parse_date(request.form.get("period_start", ""), "Дата начала")
+        period_end = parse_date(request.form.get("period_end", ""), "Дата окончания")
+        if not title or len(title) > 200:
+            raise ValueError("Укажите название цели длиной не более 200 символов.")
+        if len(target_value) > 50:
+            raise ValueError("Значение цели не должно превышать 50 символов.")
+        if period_start is None or period_end is None:
+            raise ValueError("Укажите период цели.")
+        if period_start > period_end:
+            raise ValueError("Дата начала не может быть позже даты окончания.")
+    except ValueError as exc:
+        flash(str(exc), "warning")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    db.session.add(Kpi(employee=employee, title=title, target_value=target_value or None,
+                       period_start=period_start, period_end=period_end))
+    db.session.commit()
+    flash("Цель KPI добавлена.", "success")
+    return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+
+
+@employees_bp.post("/<int:employee_id>/kpi/<int:kpi_id>/evaluate")
+@role_required("admin", "hr", "manager")
+def evaluate_kpi(employee_id: int, kpi_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    kpi = db.get_or_404(Kpi, kpi_id)
+    if kpi.employee_id != employee.id:
+        abort(404)
+    status = request.form.get("status", "").strip()
+    comment = request.form.get("comment", "").strip()
+    try:
+        score = int(request.form.get("score", ""))
+        if status not in {"in_progress", "achieved", "failed"}:
+            raise ValueError("Укажите корректный статус KPI.")
+        if score not in range(1, 6):
+            raise ValueError("Оценка должна быть от 1 до 5.")
+    except (TypeError, ValueError) as exc:
+        flash(str(exc) or "Проверьте оценку KPI.", "warning")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    kpi.status, kpi.score, kpi.comment = status, score, comment or None
+    db.session.commit()
+    flash("Оценка KPI сохранена.", "success")
+    return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+
+
+@employees_bp.post("/<int:employee_id>/kpi/<int:kpi_id>/delete")
+@role_required("admin", "hr", "manager")
+def delete_kpi(employee_id: int, kpi_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    kpi = db.get_or_404(Kpi, kpi_id)
+    if kpi.employee_id != employee.id:
+        abort(404)
+    db.session.delete(kpi)
+    db.session.commit()
+    flash("Цель KPI удалена.", "success")
+    return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+
+
+@employees_bp.get("/<int:employee_id>/documents/hire_order")
+@role_required("admin", "hr")
+def hire_order_document(employee_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    return send_file(generate_hire_order(employee), mimetype="application/pdf",
+                     as_attachment=True, download_name=f"prikaz_priem_{employee.id}.pdf")
+
+
+@employees_bp.get("/<int:employee_id>/documents/fire_order")
+@role_required("admin", "hr")
+def fire_order_document(employee_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    if employee.status != "fired":
+        abort(404)
+    return send_file(generate_fire_order(employee), mimetype="application/pdf",
+                     as_attachment=True, download_name=f"prikaz_uvolnenie_{employee.id}.pdf")
+
+
+@employees_bp.get("/<int:employee_id>/documents/employment_certificate")
+@role_required("admin", "hr")
+def employment_certificate_document(employee_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    return send_file(generate_employment_certificate(employee), mimetype="application/pdf",
+                     as_attachment=True, download_name=f"spravka_{employee.id}.pdf")
+
+
+@employees_bp.post("/<int:employee_id>/trainings/new")
+@role_required("admin", "hr")
+def new_training(employee_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    course_name = request.form.get("course_name", "").strip()
+    certificate_number = request.form.get("certificate_number", "").strip()
+    try:
+        completed_date = parse_date(request.form.get("completed_date", ""), "Дата завершения")
+        if not course_name or len(course_name) > 200:
+            raise ValueError("Укажите название курса длиной не более 200 символов.")
+        if completed_date is None:
+            raise ValueError("Укажите дату завершения обучения.")
+        if len(certificate_number) > 50:
+            raise ValueError("Номер сертификата не должен превышать 50 символов.")
+    except ValueError as exc:
+        flash(str(exc), "warning")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+
+    db.session.add(Training(employee=employee, course_name=course_name,
+                            completed_date=completed_date,
+                            certificate_number=certificate_number or None))
+    db.session.commit()
+    flash("Обучение добавлено.", "success")
+    return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+
+
+@employees_bp.post("/<int:employee_id>/payroll/new")
+@role_required("admin", "hr")
+def new_payroll(employee_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    try:
+        payment_type_id = int(request.form.get("payment_type_id", ""))
+        payment_type = db.get_or_404(PaymentType, payment_type_id)
+        amount_value = request.form.get("amount", "").strip()
+        if not amount_value and payment_type.name == "Оклад":
+            amount_value = str(employee.salary or "")
+        amount = Decimal(amount_value.replace(",", ".")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        payroll_date = parse_date(request.form.get("date", ""), "Дата выплаты")
+        period_month = int(request.form.get("period_month", ""))
+        period_year = int(request.form.get("period_year", ""))
+        if amount <= 0 or amount > Decimal("99999999.99"):
+            raise ValueError("Сумма должна быть больше нуля.")
+        if payroll_date is None:
+            raise ValueError("Укажите дату выплаты.")
+        if period_month not in range(1, 13) or period_year not in range(2000, 2101):
+            raise ValueError("Укажите корректный период начисления.")
+    except (ValueError, InvalidOperation) as exc:
+        flash(str(exc) or "Проверьте данные начисления.", "warning")
+        return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+    db.session.add(Payroll(employee=employee, payment_type=payment_type, amount=amount, date=payroll_date,
+                            period_month=period_month, period_year=period_year,
+                            comment=request.form.get("comment", "").strip()[:200] or None))
+    db.session.commit()
+    flash("Начисление добавлено.", "success")
+    return redirect(url_for("employees.detail_employee", employee_id=employee.id))
+
+
+@employees_bp.post("/<int:employee_id>/payroll/<int:payroll_id>/delete")
+@role_required("admin", "hr")
+def delete_payroll(employee_id: int, payroll_id: int):
+    employee = db.get_or_404(Employee, employee_id)
+    payroll = db.session.scalar(db.select(Payroll).where(
+        Payroll.id == payroll_id, Payroll.employee_id == employee.id
+    ))
+    if payroll is None:
+        abort(404)
+    db.session.delete(payroll)
+    db.session.commit()
+    flash("Выплата удалена", "success")
+    return redirect(url_for("employees.detail_employee", employee_id=employee.id))
 
 
 @employees_bp.route("/<int:employee_id>/edit", methods=["GET", "POST"])

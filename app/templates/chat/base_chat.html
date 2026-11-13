@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ chat_title }} — Чат{% endblock %}
+{% block content %}
+<div class="chat-layout">
+  <aside class="chat-sidebar card border-0 shadow-sm"><div class="card-body p-2">
+    <a class="chat-nav-link {% if request.endpoint == 'chat.general' %}active{% endif %}" href="{{ url_for('chat.general') }}"><i class="bi bi-globe2 me-2"></i>Общий чат</a>
+    <div class="chat-sidebar-heading">Личные сообщения</div>
+    {% for user in users %}{% set display_name = user.employee.full_name if user.employee and user.employee.full_name else (user.full_name if user.full_name else user.username) %}<a class="chat-nav-link {% if selected_user is defined and selected_user.id == user.id %}active{% endif %}" href="{{ url_for('chat.dialog', user_id=user.id) }}"><i class="bi bi-person me-2"></i>{{ display_name }}</a>{% else %}<div class="text-muted small p-2">Нет других пользователей</div>{% endfor %}
+  </div></aside>
+  <section class="chat-main card border-0 shadow-sm"><div class="card-body d-flex flex-column"><h1 class="h4 mb-3"><i class="bi bi-chat-dots me-2"></i>{{ chat_title }}</h1>{% block chat_content %}{% endblock %}</div></section>
+</div>
+{% endblock %}

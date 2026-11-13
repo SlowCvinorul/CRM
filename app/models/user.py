@@ -18,6 +18,8 @@ class User(UserMixin, db.Model):
         db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
     )
     employee = db.relationship("Employee", back_populates="user")
+    sent_messages = db.relationship("ChatMessage", foreign_keys="ChatMessage.sender_id", back_populates="sender", cascade="all, delete-orphan")
+    received_messages = db.relationship("ChatMessage", foreign_keys="ChatMessage.recipient_id", back_populates="recipient")
 
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
