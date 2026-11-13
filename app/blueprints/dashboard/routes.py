@@ -29,12 +29,14 @@ def index():
     next_month_start = date(next_month_year, next_month, 1)
     year_ago = today - timedelta(days=365)
 
-    total_employees = db.session.scalar(
-        db.select(func.count(Employee.id)).where(Employee.status != "fired")
-    ) or 0
-    active_vacations = db.session.scalar(
-        db.select(func.count(Employee.id)).where(Employee.status == "vacation")
-    ) or 0
+    active_employees = db.session.scalars(
+        db.select(Employee).where(Employee.status != "fired")
+    ).all()
+    total_employees = len(active_employees)
+    salaries = [employee.salary for employee in active_employees if employee.salary is not None]
+    experiences = [employee.experience_years for employee in active_employees]
+    avg_salary = round(sum(salaries) / len(salaries)) if salaries else 0
+    avg_experience = round(sum(experiences) / len(experiences), 1) if experiences else 0.0
     new_this_month = db.session.scalar(
         db.select(func.count(Employee.id)).where(
             Employee.hire_date >= month_start, Employee.hire_date < next_month_start,
@@ -49,19 +51,29 @@ def index():
     turnover_rate = round(fired_this_year / total_employees * 100, 1) if total_employees else 0.0
 
     department_rows = db.session.execute(
-        db.select(Department.name, func.count(Employee.id))
+        db.select(Department, func.count(Employee.id), func.avg(Employee.salary))
         .outerjoin(Employee, (Employee.department_id == Department.id) & (Employee.status != "fired"))
         .group_by(Department.id, Department.name)
         .order_by(Department.name)
     ).all()
+    department_data_rows = []
+    for department, count, department_avg_salary in department_rows:
+        department_employees = [employee for employee in active_employees if employee.department_id == department.id]
+        department_experience = round(
+            sum(employee.experience_years for employee in department_employees) / len(department_employees), 1
+        ) if department_employees else 0.0
+        department_data_rows.append({
+            "name": department.name,
+            "count": count,
+            "avg_salary": round(department_avg_salary) if department_avg_salary is not None else 0,
+            "avg_experience": department_experience,
+        })
     department_data = {
-        "labels": [row[0] for row in department_rows],
-        "values": [row[1] for row in department_rows],
+        "labels": [row["name"] for row in department_data_rows],
+        "values": [row["count"] for row in department_data_rows],
     }
 
-    employees_with_birth_dates = db.session.scalars(
-        db.select(Employee).where(Employee.status != "fired", Employee.birth_date.is_not(None))
-    ).all()
+    employees_with_birth_dates = [employee for employee in active_employees if employee.birth_date is not None]
     age_data = {"labels": [group[0] for group in AGE_GROUPS], "values": [0] * len(AGE_GROUPS)}
     for employee in employees_with_birth_dates:
         age = employee.age
@@ -72,36 +84,10 @@ def index():
                 age_data["values"][index] += 1
                 break
 
-    months = []
-    hires = []
-    fired = []
-    for offset in range(-5, 1):
-        year, month = _shift_month(today.year, today.month, offset)
-        start = date(year, month, 1)
-        next_year, next_number = _shift_month(year, month, 1)
-        end = date(next_year, next_number, 1)
-        months.append(MONTHS_RU[month - 1])
-        hires.append(db.session.scalar(
-            db.select(func.count(Employee.id)).where(
-                Employee.hire_date >= start, Employee.hire_date < end,
-            )
-        ) or 0)
-        fired.append(db.session.scalar(
-            db.select(func.count(Employee.id)).where(
-                Employee.status == "fired",
-                Employee.fired_date >= start,
-                Employee.fired_date < end,
-            )
-        ) or 0)
-
-    hiring_data = {"labels": months, "hired": hires, "fired": fired}
-    chart_data = {
-        "employees_by_department": department_data,
-        "age_structure": age_data,
-        "hiring_dynamics": hiring_data,
-    }
+    chart_data = {"employees_by_department": department_data, "age_structure": age_data}
     return render_template(
         "dashboard/index.html", total_employees=total_employees,
-        active_vacations=active_vacations, new_this_month=new_this_month,
-        turnover_rate=turnover_rate, chart_data=chart_data,
+        avg_salary=avg_salary, avg_experience=avg_experience,
+        new_this_month=new_this_month, turnover_rate=turnover_rate,
+        department_rows=department_data_rows, chart_data=chart_data,
     )

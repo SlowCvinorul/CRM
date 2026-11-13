@@ -36,6 +36,15 @@ class Employee(db.Model):
     timesheets = db.relationship(
         "Timesheet", back_populates="employee", cascade="all, delete-orphan"
     )
+    trainings = db.relationship(
+        "Training", back_populates="employee", cascade="all, delete-orphan"
+    )
+    kpis = db.relationship(
+        "Kpi", back_populates="employee", cascade="all, delete-orphan"
+    )
+    payrolls = db.relationship(
+        "Payroll", back_populates="employee", cascade="all, delete-orphan"
+    )
     user = db.relationship("User", back_populates="employee", uselist=False)
 
     @property

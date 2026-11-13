@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Изменить вид выплаты' if payment_type else 'Новый вид выплаты' }} — {{ config.APPLICATION_NAME }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{{ 'Изменить вид выплаты' if payment_type else 'Новый вид выплаты' }}</h1>
+<form method="post" class="card card-body bg-white form-card">{{ form.hidden_tag() }}
+<div class="mb-3">{{ form.name.label(class="form-label") }}{{ form.name(class="form-control") }}{% for error in form.name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+<div class="form-check mb-2">{{ form.is_income(class="form-check-input") }}{{ form.is_income.label(class="form-check-label") }}</div>
+<div class="form-check mb-3">{{ form.is_ndfl(class="form-check-input") }}{{ form.is_ndfl.label(class="form-check-label") }}</div>
+<div>{{ form.submit(class="btn btn-primary") }} <a class="btn btn-outline-secondary" href="{{ url_for('payments.list_payment_types') }}">Отмена</a></div></form>
+{% endblock %}
